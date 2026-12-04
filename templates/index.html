@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RSA Sign & Verify</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --danger: #f43f5e;
+    --warn: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── BACKGROUND GRID ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px;
+  }
+
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 1.1rem; font-weight: 800; letter-spacing: -0.02em;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo span { color: var(--accent); }
+
+  .header-status {
+    display: flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 0.72rem; color: var(--muted);
+  }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent3);
+    animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 1200px; margin: 0 auto; padding: 2rem; position: relative; z-index: 1; }
+
+  /* ── NAV TABS ── */
+  .tabs {
+    display: flex; gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 2rem;
+    width: fit-content;
+  }
+  .tab {
+    padding: 8px 20px; border-radius: 8px; border: none;
+    background: transparent; color: var(--muted);
+    font-family: var(--sans); font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .tab.active {
+    background: var(--surface2);
+    color: var(--accent);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* ── PANELS ── */
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+  /* ── GRID ── */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; }
+  @media(max-width:768px) { .grid2,.grid3 { grid-template-columns:1fr; } }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: rgba(0,229,255,0.2); }
+  .card-title {
+    font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--muted);
+    margin-bottom: 1.2rem; display: flex; align-items: center; gap: 8px;
+  }
+  .card-title .badge {
+    background: rgba(0,229,255,0.1); color: var(--accent);
+    border-radius: 4px; padding: 2px 8px; font-size: 0.65rem;
+  }
+
+  /* ── FORM ELEMENTS ── */
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  input[type=text], select, textarea {
+    width: 100%; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font-family: var(--mono); font-size: 0.8rem;
+    padding: 10px 14px; outline: none; transition: border-color 0.2s;
+    margin-bottom: 1rem;
+  }
+  input[type=text]:focus, select:focus, textarea:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,255,0.1);
+  }
+  select { cursor: pointer; }
+  select option { background: var(--surface); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  .field-group { margin-bottom: 1rem; }
+  .field-group label { margin-bottom: 6px; }
+  .field-group input, .field-group select, .field-group textarea { margin-bottom: 0; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 20px; border-radius: 8px; border: none;
+    font-family: var(--sans); font-size: 0.85rem; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.01em;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #00b8d4);
+    color: #000; box-shadow: 0 0 20px rgba(0,229,255,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(0,229,255,0.5); }
+  .btn-secondary {
+    background: var(--surface2); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: rgba(244,63,94,0.15); color: var(--danger); border: 1px solid rgba(244,63,94,0.3); }
+  .btn-success { background: rgba(16,185,129,0.15); color: var(--accent3); border: 1px solid rgba(16,185,129,0.3); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+  .btn-sm { padding: 6px 12px; font-size: 0.75rem; }
+
+  /* ── UPLOAD ZONE ── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px; padding: 2rem;
+    text-align: center; cursor: pointer;
+    transition: all 0.2s; margin-bottom: 1rem;
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(0,229,255,0.03); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+  .upload-zone p { color: var(--muted); font-size: 0.85rem; }
+  .upload-zone strong { color: var(--accent); }
+
+  /* ── FILE LIST ── */
+  .file-list { display: flex; flex-direction: column; gap: 8px; }
+  .file-item {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 14px;
+    transition: all 0.2s; cursor: pointer;
+  }
+  .file-item:hover { border-color: var(--accent); }
+  .file-item.selected { border-color: var(--accent); background: rgba(0,229,255,0.05); }
+  .file-icon { font-size: 1.2rem; }
+  .file-info { flex: 1; min-width: 0; }
+  .file-name { font-family: var(--mono); font-size: 0.8rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-meta { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+  .file-badge {
+    padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge-signed { background: rgba(16,185,129,0.15); color: var(--accent3); }
+  .badge-unsigned { background: rgba(100,116,139,0.15); color: var(--muted); }
+
+  /* ── CODE BLOCK ── */
+  .code-block {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1rem;
+    font-family: var(--mono); font-size: 0.72rem; color: var(--accent);
+    overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+    max-height: 200px; overflow-y: auto;
+  }
+
+  /* ── RESULT CARD ── */
+  .result-card {
+    border-radius: 12px; padding: 1.2rem;
+    border: 1px solid; display: none;
+    animation: fadeIn 0.3s ease;
+  }
+  .result-card.success { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.3); }
+  .result-card.error   { background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.3); }
+  .result-card.info    { background: rgba(0,229,255,0.06); border-color: rgba(0,229,255,0.2); }
+  .result-card.show { display: block; }
+
+  .result-title { font-size: 1rem; font-weight: 800; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 8px; }
+  .result-title.ok  { color: var(--accent3); }
+  .result-title.bad { color: var(--danger); }
+  .result-title.neutral { color: var(--accent); }
+
+  .result-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; gap: 1rem; }
+  .result-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .result-val { font-family: var(--mono); font-size: 0.72rem; text-align: right; word-break: break-all; }
+  .val-ok   { color: var(--accent3); }
+  .val-bad  { color: var(--danger); }
+  .val-info { color: var(--accent); }
+
+  /* ── STAT CARDS ── */
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.2rem;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .stat-val { font-size: 2rem; font-weight: 800; color: var(--accent); }
+  .stat-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+
+  /* ── SPINNER ── */
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid rgba(0,229,255,0.2);
+    border-top-color: var(--accent);
+    animation: spin 0.7s linear infinite; display: none;
+  }
+  @keyframes spin { to{ transform: rotate(360deg); } }
+
+  /* ── TOAST ── */
+  #toast-container {
+    position: fixed; bottom: 1.5rem; right: 1.5rem;
+    display: flex; flex-direction: column; gap: 8px; z-index: 9999;
+  }
+  .toast {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px;
+    font-size: 0.82rem; min-width: 250px;
+    display: flex; align-items: center; gap: 10px;
+    animation: slideIn 0.3s ease; box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  .toast.success { border-left: 3px solid var(--accent3); }
+  .toast.error   { border-left: 3px solid var(--danger); }
+  .toast.info    { border-left: 3px solid var(--accent); }
+  @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:none;opacity:1} }
+
+  /* ── DIVIDER ── */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1.2rem 0; }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.5rem;
+  }
+  .section-title { font-size: 1.4rem; font-weight: 800; }
+  .section-sub   { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── KEY DISPLAY ── */
+  .key-block {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 1rem; font-family: var(--mono); font-size: 0.7rem; color: var(--muted);
+    max-height: 120px; overflow-y: auto; word-break: break-all;
+    white-space: pre-wrap; margin-bottom: 8px;
+  }
+
+  .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1rem; }
+
+  .empty-state { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.85rem; }
+  .empty-icon { font-size: 2.5rem; margin-bottom: 8px; }
+
+  /* ── PROGRESS BAR ── */
+  .progress-bar {
+    height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; margin-bottom: 1rem;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent));
+    width: 0%; transition: width 0.3s; border-radius: 2px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    RSA <span>Sign</span>&nbsp;+&nbsp;<span>Verify</span>
+  </div>
+  <div class="header-status">
+    <div class="dot"></div>
+    Hệ thống đang hoạt động
+    &nbsp;|&nbsp;
+    <span id="hdr-stats">Đang tải...</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('keygen')">🔑 Tạo khoá</button>
+    <button class="tab" onclick="switchTab('files')">📁 Quản lý file</button>
+    <button class="tab" onclick="switchTab('sign')">✍️ Ký số</button>
+    <button class="tab" onclick="switchTab('verify')">🔍 Xác thực</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- TAB 1: KEYGEN -->
+  <!-- ══════════════════════════════════════════ -->
+  <div id="tab-keygen" class="panel active">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Tạo cặp khoá RSA</div>
+        <div class="section-sub">Sinh private key + public key để ký và xác thực</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">⚙️ Cấu hình <span class="badge">RSA</span></div>
+
+        <div class="field-group">
+          <label>Tên cặp khoá</label>
+          <input type="text" id="key-name" value="my_key" placeholder="vd: user1">
+        </div>
+        <div class="field-group">
+          <label>Độ dài khoá</label>
+          <select id="key-bits">
+            <option value="1024">1024-bit (nhanh, ít an toàn)</option>
+            <option value="2048" selected>2048-bit (khuyến nghị)</option>
+            <option value="4096">4096-bit (tối đa an toàn)</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary" onclick="doKeygen()" id="btn-keygen">
+          <span>⚡</span> Tạo khoá
+          <div class="spinner" id="spin-keygen"></div>
+        </button>
+      </div>
+
+      <div class="card" id="keygen-result-card" style="display:none">
+        <div class="card-title">✅ Khoá vừa tạo</div>
+        <div class="field-group">
+          <label>🔒 Private Key</label>
+          <div class="key-block" id="priv-preview"></div>
+          <button class="btn btn-sm btn-secondary" onclick="downloadKey('priv')">⬇ Tải private key</button>
+        </div>
+        <hr class="divider">
+        <div class="field-group">
+          <label>🔓 Public Key</label>
+          <div class="key-block" id="pub-preview"></div>
+          <button class="btn btn-sm btn-secondary" onclick="downloadKey('pub')">⬇ Tải public key</button>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+    <div class="card">
+      <div class="card-title">📦 Khoá đã tạo trong hệ thống</div>
+      <div id="key-list" class="file-list"><div class="empty-state"><div class="empty-icon">🗝️</div>Chưa có khoá nào</div></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- TAB 2: FILES -->
+  <!-- ══════════════════════════════════════════ -->
+  <div id="tab-files" class="panel">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Quản lý file</div>
+        <div class="section-sub">Upload và xem trạng thái ký của file</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">📤 Upload file mới</div>
+        <div class="upload-zone" id="upload-zone">
+          <input type="file" id="file-input" onchange="handleUpload(this)">
+          <div class="upload-icon">📂</div>
+          <p><strong>Kéo thả hoặc click</strong> để chọn file</p>
+          <p style="font-size:0.75rem;margin-top:4px">Hỗ trợ mọi định dạng · Tối đa 50MB</p>
+        </div>
+        <div id="upload-progress" class="progress-bar" style="display:none">
+          <div class="progress-fill" id="upload-fill"></div>
+        </div>
+        <div id="upload-result"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📋 Thống kê</div>
+        <div class="grid2" style="gap:1rem">
+          <div class="stat-card">
+            <div class="stat-val" id="stat-total">—</div>
+            <div class="stat-label">Tổng file</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" style="color:var(--accent3)" id="stat-signed">—</div>
+            <div class="stat-label">Đã ký</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="divider">
+    <div class="card">
+      <div class="card-title">📁 Danh sách file
+        <button class="btn btn-sm btn-secondary" onclick="loadFiles()" style="margin-left:auto">🔄 Làm mới</button>
+      </div>
+      <div id="file-list-panel" class="file-list">
+        <div class="empty-state"><div class="empty-icon">📂</div>Đang tải...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- TAB 3: SIGN -->
+  <!-- ══════════════════════════════════════════ -->
+  <div id="tab-sign" class="panel">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Ký số file</div>
+        <div class="section-sub">Dùng private key để tạo chữ ký số RSA-PSS</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">📝 Thông tin ký</div>
+
+        <div class="field-group">
+          <label>File cần ký</label>
+          <select id="sign-file">
+            <option value="">— Chọn file —</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Private key</label>
+          <select id="sign-key">
+            <option value="">— Chọn private key —</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Tên người ký</label>
+          <input type="text" id="sign-name" value="Signer" placeholder="vd: Nguyen Van A">
+        </div>
+
+        <button class="btn btn-primary" onclick="doSign()" id="btn-sign">
+          ✍️ Ký số
+          <div class="spinner" id="spin-sign"></div>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📄 Kết quả ký số</div>
+        <div id="sign-result">
+          <div class="empty-state"><div class="empty-icon">✍️</div>Chọn file và ký để xem kết quả</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="sig-detail-card" style="margin-top:1.5rem;display:none">
+      <div class="card-title">🔏 Chi tiết chữ ký</div>
+      <div class="code-block" id="sig-detail-json"></div>
+      <div class="row-btns">
+        <button class="btn btn-sm btn-secondary" onclick="downloadSig()">⬇ Tải file .sig</button>
+        <button class="btn btn-sm btn-secondary" onclick="copySig()">📋 Copy JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- TAB 4: VERIFY -->
+  <!-- ══════════════════════════════════════════ -->
+  <div id="tab-verify" class="panel">
+    <div class="section-header">
+      <div>
+        <div class="section-title">Xác thực chữ ký</div>
+        <div class="section-sub">Kiểm tra tính toàn vẹn và xác thực của file đã ký</div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="card-title">🔍 Tham số xác thực</div>
+
+        <div class="field-group">
+          <label>File cần xác thực</label>
+          <select id="verify-file">
+            <option value="">— Chọn file —</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label>Public key (tuỳ chọn – để trống dùng key nhúng trong .sig)</label>
+          <select id="verify-pubkey">
+            <option value="">— Dùng key nhúng trong chữ ký —</option>
+          </select>
+        </div>
+
+        <button class="btn btn-primary" onclick="doVerify()" id="btn-verify">
+          🔍 Xác thực
+          <div class="spinner" id="spin-verify"></div>
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📊 Kết quả xác thực</div>
+        <div id="verify-result">
+          <div class="empty-state"><div class="empty-icon">🔍</div>Chọn file để xác thực</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<script>
+// ────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────
+let _lastSignedStem = '';
+let _lastKeygenPriv = '';
+let _lastKeygenPub  = '';
+let _lastKeygenPrivName = '';
+let _lastKeygenPubName  = '';
+
+// ────────────────────────────────────────
+// TABS
+// ────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const panels = ['keygen','files','sign','verify'];
+    t.classList.toggle('active', panels[i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+
+  if (name === 'files') loadFiles();
+  if (name === 'sign')  { loadFiles(); loadKeys(); }
+  if (name === 'verify'){ loadFiles(true); loadPublicKeys(); }
+  if (name === 'keygen') loadKeyList();
+}
+
+// ────────────────────────────────────────
+// TOAST
+// ────────────────────────────────────────
+function toast(msg, type='info') {
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ────────────────────────────────────────
+// SPIN
+// ────────────────────────────────────────
+function spin(id, show) {
+  document.getElementById(id).style.display = show ? 'inline-block' : 'none';
+}
+
+// ────────────────────────────────────────
+// HEADER STATS
+// ────────────────────────────────────────
+async function updateHeaderStats() {
+  const r = await fetch('/api/files').then(r=>r.json()).catch(()=>null);
+  if (!r) return;
+  const total  = r.files.length;
+  const signed = r.files.filter(f=>f.signed).length;
+  document.getElementById('hdr-stats').textContent =
+    `${total} file · ${signed} đã ký`;
+  document.getElementById('stat-total').textContent  = total;
+  document.getElementById('stat-signed').textContent = signed;
+}
+
+// ────────────────────────────────────────
+// KEYGEN
+// ────────────────────────────────────────
+async function doKeygen() {
+  const name = document.getElementById('key-name').value.trim() || 'my_key';
+  const bits = +document.getElementById('key-bits').value;
+
+  spin('spin-keygen', true);
+  document.getElementById('btn-keygen').disabled = true;
+
+  try {
+    const r = await fetch('/api/keygen', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ name, bits })
+    }).then(r=>r.json());
+
+    if (!r.ok) throw new Error(r.error);
+
+    _lastKeygenPriv = r.private_key;
+    _lastKeygenPub  = r.public_key;
+    _lastKeygenPrivName = r.private_file;
+    _lastKeygenPubName  = r.public_file;
+
+    document.getElementById('priv-preview').textContent = r.private_key;
+    document.getElementById('pub-preview').textContent  = r.public_key;
+    document.getElementById('keygen-result-card').style.display = 'block';
+
+    toast(`Tạo khoá ${bits}-bit thành công!`, 'success');
+    loadKeyList();
+    updateHeaderStats();
+  } catch(e) {
+    toast('Lỗi: ' + e.message, 'error');
+  } finally {
+    spin('spin-keygen', false);
+    document.getElementById('btn-keygen').disabled = false;
+  }
+}
+
+function downloadKey(type) {
+  const name = type === 'priv' ? _lastKeygenPrivName : _lastKeygenPubName;
+  if (!name) return;
+  window.open('/api/download/key/' + encodeURIComponent(name));
+}
+
+async function loadKeyList() {
+  const r = await fetch('/api/keys').then(r=>r.json()).catch(()=>null);
+  if (!r) return;
+  const el = document.getElementById('key-list');
+  const all = [...r.private, ...r.public];
+  if (!all.length) { el.innerHTML = '<div class="empty-state"><div class="empty-icon">🗝️</div>Chưa có khoá nào</div>'; return; }
+  el.innerHTML = all.map(k => `
+    <div class="file-item">
+      <span class="file-icon">${k.includes('private') ? '🔒' : '🔓'}</span>
+      <div class="file-info">
+        <div class="file-name">${k}</div>
+        <div class="file-meta">${k.includes('private') ? 'Private key' : 'Public key'}</div>
+      </div>
+      <a href="/api/download/key/${encodeURIComponent(k)}" class="btn btn-sm btn-secondary">⬇</a>
+    </div>
+  `).join('');
+}
+
+// ────────────────────────────────────────
+// FILES
+// ────────────────────────────────────────
+function fileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  return { pdf:'📄', docx:'📝', txt:'📃', png:'🖼️', jpg:'🖼️', zip:'📦' }[ext] || '📁';
+}
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  return (n/1024/1024).toFixed(2) + ' MB';
+}
+
+async function loadFiles(onlyForVerify=false) {
+  const r = await fetch('/api/files').then(r=>r.json()).catch(()=>null);
+  if (!r) return;
+  updateHeaderStats();
+
+  // File list panel
+  const panel = document.getElementById('file-list-panel');
+  if (panel && !onlyForVerify) {
+    if (!r.files.length) {
+      panel.innerHTML = '<div class="empty-state"><div class="empty-icon">📂</div>Chưa có file nào. Hãy upload file!</div>';
+    } else {
+      panel.innerHTML = r.files.map(f => `
+        <div class="file-item">
+          <span class="file-icon">${fileIcon(f.name)}</span>
+          <div class="file-info">
+            <div class="file-name">${f.name}</div>
+            <div class="file-meta">${fmtSize(f.size)} · ${f.modified.slice(0,16).replace('T',' ')}</div>
+          </div>
+          <span class="file-badge ${f.signed ? 'badge-signed':'badge-unsigned'}">${f.signed ? '✅ Đã ký':'⬜ Chưa ký'}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  // Populate sign/verify selects
+  const signSel   = document.getElementById('sign-file');
+  const verifySel = document.getElementById('verify-file');
+  if (signSel) {
+    const cur = signSel.value;
+    signSel.innerHTML = '<option value="">— Chọn file —</option>' +
+      r.files.map(f => `<option value="${f.name}" ${f.name===cur?'selected':''}>${f.name} ${f.signed?'✅':''}</option>`).join('');
+  }
+  if (verifySel) {
+    const cur = verifySel.value;
+    verifySel.innerHTML = '<option value="">— Chọn file —</option>' +
+      r.files.filter(f=>f.signed).map(f => `<option value="${f.name}" ${f.name===cur?'selected':''}>${f.name}</option>`).join('');
+  }
+}
+
+// ────────────────────────────────────────
+// UPLOAD
+// ────────────────────────────────────────
+function handleUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+
+  const prog = document.getElementById('upload-progress');
+  const fill = document.getElementById('upload-fill');
+  const res  = document.getElementById('upload-result');
+  prog.style.display = 'block';
+
+  let pct = 0;
+  const iv = setInterval(() => { pct = Math.min(pct+15, 90); fill.style.width = pct+'%'; }, 100);
+
+  fetch('/api/upload', { method:'POST', body: fd })
+    .then(r=>r.json())
+    .then(r => {
+      clearInterval(iv); fill.style.width = '100%';
+      setTimeout(()=>{ prog.style.display='none'; fill.style.width='0%'; }, 600);
+      if (r.ok) {
+        res.innerHTML = `<div class="result-card info show" style="margin-top:8px">
+          <div class="result-title neutral">📤 Upload thành công</div>
+          <div class="result-row"><span class="result-label">Tên file</span><span class="result-val val-info">${r.filename}</span></div>
+          <div class="result-row"><span class="result-label">Kích thước</span><span class="result-val">${fmtSize(r.size)}</span></div>
+        </div>`;
+        toast(r.filename + ' đã upload!', 'success');
+        loadFiles();
+      } else {
+        res.innerHTML = `<div class="result-card error show" style="margin-top:8px"><div class="result-title bad">❌ ${r.error}</div></div>`;
+      }
+    }).catch(e => { clearInterval(iv); toast('Upload thất bại: ' + e.message, 'error'); });
+}
+
+// Drag & drop
+const zone = document.getElementById('upload-zone');
+if (zone) {
+  zone.addEventListener('dragover', e=>{ e.preventDefault(); zone.classList.add('drag'); });
+  zone.addEventListener('dragleave', ()=>zone.classList.remove('drag'));
+  zone.addEventListener('drop', e=>{
+    e.preventDefault(); zone.classList.remove('drag');
+    if (e.dataTransfer.files[0]) {
+      const fi = document.getElementById('file-input');
+      fi.files = e.dataTransfer.files;
+      handleUpload(fi);
+    }
+  });
+}
+
+// ────────────────────────────────────────
+// LOAD KEYS FOR SELECTS
+// ────────────────────────────────────────
+async function loadKeys() {
+  const r = await fetch('/api/keys').then(r=>r.json()).catch(()=>null);
+  if (!r) return;
+  const sel = document.getElementById('sign-key');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">— Chọn private key —</option>' +
+    r.private.map(k=>`<option value="${k}" ${k===cur?'selected':''}>${k}</option>`).join('');
+}
+
+async function loadPublicKeys() {
+  const r = await fetch('/api/keys').then(r=>r.json()).catch(()=>null);
+  if (!r) return;
+  const sel = document.getElementById('verify-pubkey');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">— Dùng key nhúng trong chữ ký —</option>' +
+    r.public.map(k=>`<option value="${k}">${k}</option>`).join('');
+}
+
+// ────────────────────────────────────────
+// SIGN
+// ────────────────────────────────────────
+async function doSign() {
+  const filename    = document.getElementById('sign-file').value;
+  const key_name    = document.getElementById('sign-key').value;
+  const signer_name = document.getElementById('sign-name').value.trim() || 'Signer';
+
+  if (!filename) { toast('Hãy chọn file cần ký', 'error'); return; }
+  if (!key_name) { toast('Hãy chọn private key', 'error'); return; }
+
+  spin('spin-sign', true);
+  document.getElementById('btn-sign').disabled = true;
+
+  try {
+    const r = await fetch('/api/sign', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ filename, key_name, signer_name })
+    }).then(r=>r.json());
+
+    if (!r.ok) throw new Error(r.error);
+
+    _lastSignedStem = filename.replace(/\.[^.]+$/, '');
+
+    document.getElementById('sign-result').innerHTML = `
+      <div class="result-card success show">
+        <div class="result-title ok">✅ Ký số thành công</div>
+        <div class="result-row"><span class="result-label">File</span><span class="result-val val-info">${r.meta.file}</span></div>
+        <div class="result-row"><span class="result-label">Người ký</span><span class="result-val">${r.meta.signer}</span></div>
+        <div class="result-row"><span class="result-label">Thời gian</span><span class="result-val">${r.meta.time.slice(0,19).replace('T',' ')}</span></div>
+        <div class="result-row"><span class="result-label">SHA-256</span><span class="result-val val-info" style="font-size:0.65rem">${r.meta.hash.slice(0,32)}…</span></div>
+        <div class="result-row"><span class="result-label">File chữ ký</span><span class="result-val val-ok">${r.sig_file}</span></div>
+      </div>`;
+
+    document.getElementById('sig-detail-json').textContent = JSON.stringify(r.meta, null, 2);
+    document.getElementById('sig-detail-card').style.display = 'block';
+
+    toast('Ký số thành công!', 'success');
+    loadFiles();
+  } catch(e) {
+    document.getElementById('sign-result').innerHTML =
+      `<div class="result-card error show"><div class="result-title bad">❌ Lỗi ký số</div><p style="font-size:0.8rem;color:var(--muted);margin-top:8px">${e.message}</p></div>`;
+    toast('Lỗi: ' + e.message, 'error');
+  } finally {
+    spin('spin-sign', false);
+    document.getElementById('btn-sign').disabled = false;
+  }
+}
+
+function downloadSig() {
+  if (!_lastSignedStem) return;
+  window.open('/api/download/sig/' + encodeURIComponent(_lastSignedStem + '.sig'));
+}
+
+function copySig() {
+  const txt = document.getElementById('sig-detail-json').textContent;
+  navigator.clipboard.writeText(txt).then(()=>toast('Đã copy!', 'success'));
+}
+
+// ────────────────────────────────────────
+// VERIFY
+// ────────────────────────────────────────
+async function doVerify() {
+  const filename    = document.getElementById('verify-file').value;
+  const pubkey_name = document.getElementById('verify-pubkey').value || null;
+
+  if (!filename) { toast('Hãy chọn file cần xác thực', 'error'); return; }
+
+  spin('spin-verify', true);
+  document.getElementById('btn-verify').disabled = true;
+
+  try {
+    const r = await fetch('/api/verify', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ filename, pubkey_name })
+    }).then(r=>r.json());
+
+    if (!r.ok) throw new Error(r.error);
+
+    const overall = r.valid;
+    const icon  = overall ? '✅' : '❌';
+    const title = overall ? 'Chữ ký HỢP LỆ' : 'Chữ ký KHÔNG HỢP LỆ';
+    const cls   = overall ? 'success' : 'error';
+    const tcls  = overall ? 'ok' : 'bad';
+
+    document.getElementById('verify-result').innerHTML = `
+      <div class="result-card ${cls} show">
+        <div class="result-title ${tcls}">${icon} ${title}</div>
+        <div class="result-row">
+          <span class="result-label">Chữ ký RSA-PSS</span>
+          <span class="result-val ${r.sig_valid ? 'val-ok':'val-bad'}">${r.sig_valid ? '✅ Hợp lệ':'❌ Không hợp lệ'}</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Toàn vẹn hash</span>
+          <span class="result-val ${r.hash_match ? 'val-ok':'val-bad'}">${r.hash_match ? '✅ Khớp':'❌ Không khớp'}</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Người ký</span>
+          <span class="result-val val-info">${r.signer}</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Thời gian ký</span>
+          <span class="result-val">${r.time.slice(0,19).replace('T',' ')}</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Nguồn public key</span>
+          <span class="result-val">${r.key_source === 'embedded' ? '📎 Nhúng trong .sig' : '📂 File override'}</span>
+        </div>
+        <div class="result-row">
+          <span class="result-label">Hash hiện tại</span>
+          <span class="result-val val-info" style="font-size:0.65rem">${r.current_hash.slice(0,32)}…</span>
+        </div>
+      </div>`;
+
+    toast(overall ? 'Xác thực thành công!' : 'Chữ ký không hợp lệ!', overall ? 'success' : 'error');
+  } catch(e) {
+    document.getElementById('verify-result').innerHTML =
+      `<div class="result-card error show"><div class="result-title bad">❌ Lỗi xác thực</div><p style="font-size:0.8rem;color:var(--muted);margin-top:8px">${e.message}</p></div>`;
+    toast('Lỗi: ' + e.message, 'error');
+  } finally {
+    spin('spin-verify', false);
+    document.getElementById('btn-verify').disabled = false;
+  }
+}
+
+// ────────────────────────────────────────
+// INIT
+// ────────────────────────────────────────
+updateHeaderStats();
+loadKeyList();
+</script>
+</body>
+</html>
